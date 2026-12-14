@@ -1,5 +1,7 @@
 // The outbound agent: research -> find buyers -> write emails -> send -> handle replies.
 // Every step is a plain function over the store, so the web UI, the API, MCP and the CLI share it.
+import { checkDomain, inboxDomains } from './domains.js';
+import { resolveEmail } from './verify.js';
 import { fetchSite, normalizeUrl, acceptsMail, guessEmail, EMAIL_RE, domainFromUrl } from './web.js';
 import { composeText, newMessageId, unsubscribeToken } from './mailer.js';
 import {
@@ -32,8 +34,9 @@ export function inSendWindow(t, { timezone = 'America/Toronto', start_hour = 9, 
 /** A new inbox starts slowly and ramps up, so providers learn to trust it. */
 export function inboxCap(inbox, state, t) {
   if (!state.first_send_at) return Math.min(inbox.dailyCap, 5);
+  // +5 every rampDays (default 3): about 2 weeks to reach 25. Faster ramps get new inboxes flagged.
   const days = Math.floor((t - state.first_send_at) / DAY);
-  return Math.min(inbox.dailyCap, 5 + 5 * days);
+  return Math.min(inbox.dailyCap, 5 + 5 * Math.floor(days / (inbox.rampDays || 3)));
 }
 
 const cleanSubject = (s) => String(s || '').replace(/^\s*((re|fwd?|aw)\s*:\s*)+/i, '').trim();
@@ -41,7 +44,7 @@ const cleanSubject = (s) => String(s || '').replace(/^\s*((re|fwd?|aw)\s*:\s*)+/
 /**
  * @param {{ store: import('./store.js').Store, llm: any, mailer: any, config: any, fetchImpl?: typeof fetch, resolver?: any, lookup?: any, random?: () => number }} deps
  */
-export function createAgent({ store, llm, mailer, config, fetchImpl = fetch, resolver, lookup, random = Math.random }) {
+export function createAgent({ store, llm, mailer, config, fetchImpl = fetch, resolver, lookup, random = Math.random, verifier = null, finder = null }) {
   const now = () => store.now();
 
   // ------------------------------------------------------------ 1. research the company
@@ -91,18 +94,37 @@ export function createAgent({ store, llm, mailer, config, fetchImpl = fetch, res
       maxSearches: Math.min(30, 6 + count * 2),
     });
     const added = [], skipped = [];
-    for (const raw of (found.leads || []).slice(0, count)) {
+    for (const raw of found.leads || []) {
+      if (added.length >= count) break; // excluded and duplicate leads don't count toward the batch
       const domain = String(raw.domain || '').toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/.*$/, '');
       if (!domain || !raw.first_name || exclude.includes(domain)) { skipped.push({ company: raw.company, why: 'excluded or incomplete' }); continue; }
-      let email = String(raw.email || '').trim().toLowerCase(), source = 'found';
+      let email = String(raw.email || '').trim().toLowerCase(), source = 'found', check = '';
       if (email && (!EMAIL_RE.test(email) || !email.endsWith('@' + domain) && !email.endsWith('.' + domain))) email = '';
-      if (!email && config.guessEmails) { email = guessEmail(raw.first_name, raw.last_name, domain) || ''; source = 'guessed'; }
-      if (email && !(await acceptsMail(domain, resolver ? { resolver } : undefined))) { email = ''; }
+      const country = String(raw.country || '').trim().toUpperCase().slice(0, 2) || (domain.endsWith('.ca') ? 'CA' : '');
+      const emailSourceUrl = email && /^https?:\/\//.test(raw.email_source_url || '') ? raw.email_source_url : '';
+      // CASL: a Canadian may only be emailed without prior consent at an address they published
+      // themselves (implied consent by conspicuous publication). Keep the page that shows it.
+      const publishedOnly = config.casl && country === 'CA';
+      if (publishedOnly && !emailSourceUrl) email = '';
+      if (!email && publishedOnly) { /* no published address: no email for this lead */ }
+      else if (!(await acceptsMail(domain, resolver ? { resolver } : undefined))) email = '';
+      else if (verifier) {
+        // Verify the published address, or find one that verifies among the common patterns.
+        let r;
+        try { r = await resolveEmail(verifier, { email, first: raw.first_name, last: raw.last_name, domain, finder: publishedOnly ? null : finder, maxTries: publishedOnly ? 0 : 4 }); } catch (e) {
+          store.log('verify.failed', { error: String(e.message || e).slice(0, 200), domain }, { campaignId: cid });
+          r = null;
+        }
+        const published = r && email && r.email === email;
+        if (!r) email = '';
+        else if (r.check === 'valid' || published || config.sendCatchAll) { source = r.source || (published ? 'found' : 'guessed'); email = r.email; check = r.check; }
+        else email = ''; // an unconfirmable guess at a catch-all domain: too likely to bounce
+      } else if (!email && config.guessEmails && !publishedOnly) { email = guessEmail(raw.first_name, raw.last_name, domain) || ''; source = 'guessed'; }
       if (email && store.isSuppressed(email)) { skipped.push({ company: raw.company, why: 'opted out' }); continue; }
       const lead = store.addLead(cid, {
         company: raw.company, domain, website: `https://${domain}`, first_name: raw.first_name, last_name: raw.last_name, title: raw.title,
-        email: email || null, email_source: email ? source : '', linkedin: raw.linkedin_url, hook: raw.hook, fit: raw.fit,
-        sources: raw.source_url ? [raw.source_url] : [],
+        email: email || null, email_source: email ? source : '', email_check: email ? check : '', linkedin: raw.linkedin_url, hook: raw.hook, fit: raw.fit,
+        country, sources: [raw.source_url, emailSourceUrl].filter(Boolean),
       });
       if (lead) { added.push(lead); exclude.push(domain); } else skipped.push({ company: raw.company, why: 'already a lead' });
     }
@@ -216,7 +238,7 @@ export function createAgent({ store, llm, mailer, config, fetchImpl = fetch, res
         await mailer.send(inbox, {
           to: lead.email,
           subject: m.step === 0 ? m.subject : `Re: ${cleanSubject(first?.subject)}`,
-          text: composeText({ body: m.body, sender: { ...sender, name }, unsubscribeUrl }),
+          text: composeText({ body: m.body, sender: { ...sender, name, website: sender.website || store.profile().domain || '' }, unsubscribeUrl }),
           messageId,
           inReplyTo: priorIds.at(-1),
           references: priorIds.length ? priorIds : undefined,
@@ -250,7 +272,7 @@ export function createAgent({ store, llm, mailer, config, fetchImpl = fetch, res
 
   function checkBounceRate(campaignId) {
     const s = store.campaignStats(campaignId);
-    if (s.contacted >= 20 && s.bounced / s.contacted > 0.05 && store.campaign(campaignId).status === 'active') {
+    if (s.contacted >= 20 && s.bounced / s.contacted > (config.maxBouncePct ?? 3) / 100 && store.campaign(campaignId).status === 'active') {
       store.updateCampaign(campaignId, { status: 'paused' });
       store.log('campaign.auto_paused', { reason: `bounce rate ${(100 * s.bounced / s.contacted).toFixed(1)}%` }, { campaignId });
     }
@@ -367,6 +389,40 @@ export function createAgent({ store, llm, mailer, config, fetchImpl = fetch, res
     return true;
   }
 
+  // ------------------------------------------------------------ 7. autopilot
+  // For campaigns with auto_leads_per_day set, keep the pipeline full: find a batch of new leads and
+  // write their emails every so often until the day's target is reached. With auto_send the new
+  // emails are queued straight away; without it they wait as drafts for someone to approve.
+  let piloting = false, lastPilot = 0;
+  async function autopilot(t = now()) {
+    if (piloting) return { skipped: true };
+    piloting = true;
+    const done = [];
+    try {
+      for (const c of store.campaigns()) {
+        if (c.status !== 'active' || !c.auto_leads_per_day) continue;
+        const want = c.auto_leads_per_day - store.leadsAddedSince(c.id, t - DAY);
+        if (want <= 0) continue;
+        try {
+          const found = await findLeads(c.id, Math.min(10, want));
+          const ids = found.added.filter((l) => l.email).map((l) => l.id);
+          const wrote = ids.length ? await writeEmails(c.id, { leadIds: ids }) : { written: 0 };
+          if (c.auto_send && wrote.written) launch(c.id);
+          done.push({ campaign: c.id, found: found.added.length, written: wrote.written, queued: !!(c.auto_send && wrote.written) });
+          store.log('autopilot.ran', done.at(-1), { campaignId: c.id });
+        } catch (e) {
+          store.log('autopilot.failed', { error: String(e.message || e).slice(0, 300) }, { campaignId: c.id });
+          if (e.name === 'BudgetError') break;
+        }
+      }
+      return { autopilot: done };
+    } finally { piloting = false; }
+  }
+
+  async function checkDomains(domains = inboxDomains(config.inboxes)) {
+    return Promise.all(domains.map((d) => checkDomain(d, resolver ? { resolver } : undefined)));
+  }
+
   // Inboxes are checked every few minutes, not every tick, to keep IMAP connections down.
   let lastPoll = 0;
   async function tick(t = now(), { force = false } = {}) {
@@ -374,6 +430,11 @@ export function createAgent({ store, llm, mailer, config, fetchImpl = fetch, res
     ticking = true;
     try {
       const sent = await sendDue(t);
+      // Autopilot runs in the background: finding leads takes minutes and must not hold up sending.
+      if (config.autopilotMinutes && t - lastPilot >= config.autopilotMinutes * 60000) {
+        lastPilot = t;
+        autopilot(t).catch((e) => store.log('autopilot.failed', { error: String(e.message || e).slice(0, 300) }));
+      }
       if (!force && t - lastPoll < (config.pollMinutes ?? 5) * 60000) return sent;
       lastPoll = t;
       return { ...sent, ...(await pollReplies()) };
@@ -413,6 +474,6 @@ export function createAgent({ store, llm, mailer, config, fetchImpl = fetch, res
 
   return {
     createAccount, findLeads, writeEmails, launch, pause, pauseAll, sendDue, pollReplies, ingest, triage,
-    sendReply, dismissReply, unsubscribe, tick, campaignView, leadView, status, launchProblems,
+    sendReply, dismissReply, unsubscribe, tick, campaignView, leadView, status, launchProblems, autopilot, checkDomains,
   };
 }

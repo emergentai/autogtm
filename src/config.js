@@ -24,7 +24,8 @@ export function parseInboxes(raw) {
       smtpPort: Number(i.smtpPort || 465),
       imapHost: i.imapHost || 'imap.gmail.com',
       imapPort: Number(i.imapPort || 993),
-      dailyCap: Number(i.dailyCap || 30),
+      dailyCap: Number(i.dailyCap || 25),
+      rampDays: Number(i.rampDays || 3),
     };
   });
 }
@@ -51,9 +52,23 @@ export function loadConfig(env = process.env) {
     inboxes: parseInboxes(env.AUTOGTM_INBOXES),
     autoReply: on(env.AUTOGTM_AUTO_REPLY, false),
     guessEmails: on(env.AUTOGTM_GUESS_EMAILS, true),
+    // Email verification (strongly recommended before real sending): AUTOGTM_VERIFIER=millionverifier.
+    verifier: env.AUTOGTM_VERIFIER || '',
+    verifierKey: env.AUTOGTM_VERIFIER_KEY || '',
+    // Send to guessed addresses that can't be confirmed because the domain accepts everything (catch-all).
+    sendCatchAll: on(env.AUTOGTM_SEND_CATCH_ALL, false),
+    // Email finder for addresses that aren't published: AUTOGTM_FINDER=icypeas.
+    finder: env.AUTOGTM_FINDER || '',
+    finderKey: env.AUTOGTM_FINDER_KEY || '',
+    // CASL: Canadian prospects only at addresses they published themselves. Turn off only with legal advice.
+    casl: on(env.AUTOGTM_CASL, true),
     dryRun: on(env.AUTOGTM_DRY_RUN, false),
     worker: on(env.AUTOGTM_WORKER, true),
     tickSeconds: Number(env.AUTOGTM_TICK_SECONDS || 60),
+    // Campaigns pause themselves when more than this share of contacted prospects bounce.
+    maxBouncePct: Number(env.AUTOGTM_MAX_BOUNCE_PCT || 3),
+    // How often autopilot tops up campaigns that have auto_leads_per_day set. 0 turns it off.
+    autopilotMinutes: Number(env.AUTOGTM_AUTOPILOT_MINUTES ?? 30),
     minGapMinutes: Number(env.AUTOGTM_MIN_GAP_MINUTES || 4),
     pollMinutes: Number(env.AUTOGTM_POLL_MINUTES || 5),
     // Behind a proxy (Fly: fly-client-ip), the header that carries the real client address, for login rate limits.

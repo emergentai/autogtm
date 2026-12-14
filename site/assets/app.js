@@ -145,9 +145,12 @@ async function campaign(id) {
     h('div.grid2', field('Geography', 'geography', c.geography), field('Company size', 'company_size', c.company_size)),
     field('Angle', 'angle', c.angle, { hint: 'the pain or outcome to lead with' }),
     h('div.grid2', field('Emails per day', 'daily_limit', c.daily_limit, { type: 'number' }), field('Follow-up after (days)', 'followup_days', c.followup_days.join(', '), { hint: 'one number per follow-up' })),
+    h('div.grid2', field('Autopilot: new leads a day', 'auto_leads_per_day', c.auto_leads_per_day || 0, { type: 'number', hint: '0 = off; runs while the campaign is active' }),
+      h('div', h('label', { for: 'f-auto_send' }, 'Autopilot emails', h('small', ' send without review only once you trust the drafts')),
+        h('select', { id: 'f-auto_send', name: 'auto_send' }, h('option', { value: '0', selected: !c.auto_send }, 'Wait for my approval'), h('option', { value: '1', selected: !!c.auto_send }, 'Send without review')))),
     h('div.row', button('Save targeting', async () => {
       const d = formData(form);
-      await api('PATCH', `/campaigns/${id}`, { ...d, daily_limit: Number(d.daily_limit), followup_days: d.followup_days.split(/[,\s]+/).filter(Boolean).map(Number) });
+      await api('PATCH', `/campaigns/${id}`, { ...d, daily_limit: Number(d.daily_limit), auto_leads_per_day: Number(d.auto_leads_per_day), auto_send: d.auto_send === '1', followup_days: d.followup_days.split(/[,\s]+/).filter(Boolean).map(Number) });
       toast('Saved');
     })));
   const count = h('input.narrow', { type: 'number', value: 10, min: 1, max: 25, 'aria-label': 'How many leads' });
@@ -191,7 +194,7 @@ function leadTable(leads) {
     const row = h('tr.click',
       h('td', h('b', l.name), h('div.muted', l.title)),
       h('td', l.company, h('div.muted.mono', l.domain)),
-      h('td.mono', l.email || '—', l.email_source === 'guessed' ? [' ', tag('guessed')] : null),
+      h('td.mono', l.email || '—', l.email_source === 'guessed' ? [' ', tag('guessed')] : null, l.email_check === 'valid' ? [' ', tag('verified')] : l.email_check === 'catch_all' ? [' ', tag('catch-all')] : null, l.country === 'CA' ? [' ', tag('CASL')] : null),
       h('td', l.hook),
       h('td', tag(l.status)));
     row.addEventListener('click', () => { detail.hidden = !detail.hidden; });
@@ -274,12 +277,16 @@ async function settings() {
     toast('Saved'); refreshHeader();
   }, '.primary')));
   const block = h('input', { placeholder: 'name@company.com or company.com' });
+  const domainsBox = h('div');
+  if (a.inboxes.length) api('GET', '/domains').then((ds) => domainsBox.replaceChildren(h('h4', 'Domain setup'), h('table', h('tbody', ds.flatMap((d) =>
+    d.checks.map((c, i) => h('tr', h('td.mono', i ? '' : d.domain), h('td', c.ok ? '✓ ' : '✗ ', c.name), h('td', { class: c.ok ? 'muted' : 'warn' }, c.detail)))))))).catch(() => {});
   render(
     h('h1', 'Settings'), form,
     h('div.panel.quiet', h('h3', 'Sending inboxes'),
       a.inboxes.length ? h('table', h('tbody', a.inboxes.map((i) => h('tr', h('td.mono', i.email), h('td', `${i.sent_24h} sent in 24h`), h('td', `today's limit ${i.daily_cap} (new inboxes ramp up slowly)`)))))
         : h('p.warn', 'No inboxes yet. Set AUTOGTM_INBOXES on the server.'),
-      h('p.muted', a.sending_now ? 'Inside the sending window now.' : 'Outside the sending window: emails wait for weekday working hours.')),
+      h('p.muted', a.sending_now ? 'Inside the sending window now.' : 'Outside the sending window: emails wait for weekday working hours.'),
+      domainsBox),
     h('div.panel.quiet', h('h3', 'Do not contact'),
       h('div.row', block, button('Add', async () => { await api('PATCH', '/account', { blacklist_add: [block.value] }); route(); })),
       h('table', h('tbody', blacklist.slice(0, 200).map((b) => h('tr', h('td.mono', b.value), h('td.muted', b.reason), h('td', when(b.created_at))))))),

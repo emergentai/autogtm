@@ -33,7 +33,8 @@ export const LEADS_SYSTEM = `You are a B2B prospect researcher. You use web sear
 Rules:
 - Only real, currently operating companies you found evidence for. Never invent a company, a person, or an email address.
 - The person must currently hold the role at that company, per a recent source (team page, press, podcast, conference bio, their own posts).
-- email: only an address you saw published for that person. Otherwise an empty string; it will be worked out later.
+- email: only an address you saw published for that person (their company's site, their own profile or bio). Give the page in email_source_url. Otherwise both are empty strings; the address will be worked out later.
+- country: the two-letter country code where the person works (CA, US, ...).
 - hook: one specific, recent, verifiable fact about the company or person that makes an email relevant now (launch, hire, funding, post, job opening, customer). Not generic praise.
 - Skip any company whose domain is on the exclusion list.
 - Prefer fewer, well-evidenced leads over many weak ones.`;
@@ -49,6 +50,8 @@ export const LEADS_SUBMIT = {
       last_name: str('Last name of the person'),
       title: str('Their current job title'),
       email: str('Published email for this person, or empty string'),
+      email_source_url: str('The page where that email is published, or empty string'),
+      country: str('Two-letter country code where the person works, e.g. CA or US'),
       linkedin_url: str('Their LinkedIn profile URL if found, or empty string'),
       fit: str('Why this company fits the segment, one sentence'),
       hook: str('A specific recent fact to open the email with'),
@@ -81,6 +84,8 @@ Rules for the first email:
 - Subject: 2 to 5 words, lowercase, specific to them, no clickbait or punctuation tricks.
 - Greet by first name ("Hi Sam,"). Do not sign off or add a signature; it is added for you.
 Follow-ups are sent in the same thread days later: each 20 to 50 words, adds one new useful angle or proof point, never guilt ("just bumping this", "circling back"). The last one politely closes the loop.
+State the fact about them and ask about what it implies; don't tell them what their problem is.
+Swap test: if the email would read just as well sent to a competitor of theirs, it is too generic. Rewrite it.
 Only use facts given to you. Never invent results, customers or numbers.`;
 
 export const EMAIL_SCHEMA = obj({

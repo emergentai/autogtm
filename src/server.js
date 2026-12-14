@@ -8,6 +8,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { Store } from './store.js';
 import { createLLM } from './llm.js';
 import { createClaudeCodeLLM } from './llm-claude-code.js';
+import { createVerifier, createFinder } from './verify.js';
 import { createMailer, createDryRunMailer, readUnsubscribeToken } from './mailer.js';
 import { createAgent, UserError } from './agent.js';
 import { createJobs } from './jobs.js';
@@ -65,7 +66,10 @@ export function createApp(config, overrides = {}) {
     ? createClaudeCodeLLM({ model: config.model, store, dailyBudgetUsd: config.dailyBudgetUsd, bin: config.claudeBin })
     : createLLM({ model: config.model, store, dailyBudgetUsd: config.dailyBudgetUsd }));
   const mailer = overrides.mailer || (config.dryRun ? createDryRunMailer() : createMailer());
-  const agent = createAgent({ store, llm, mailer, config, fetchImpl: overrides.fetchImpl, resolver: overrides.resolver, lookup: overrides.lookup, random: overrides.random });
+  const verifier = overrides.verifier !== undefined ? overrides.verifier : createVerifier({ provider: config.verifier, key: config.verifierKey });
+  const finder = overrides.finder !== undefined ? overrides.finder : createFinder({ provider: config.finder, key: config.finderKey });
+  if (finder && !verifier) throw new Error('AUTOGTM_FINDER needs AUTOGTM_VERIFIER too: found addresses are re-checked before sending');
+  const agent = createAgent({ store, llm, mailer, config, verifier, finder, fetchImpl: overrides.fetchImpl, resolver: overrides.resolver, lookup: overrides.lookup, random: overrides.random });
   const jobs = createJobs();
   const ops = createOps({ agent, store, jobs, waitMs: overrides.waitMs ?? 45000 });
 
@@ -122,6 +126,8 @@ export function createApp(config, overrides = {}) {
     ['GET', /^\/api\/v1\/jobs$/, () => jobs.list()],
     ['GET', /^\/api\/v1\/jobs\/([\w-]+)$/, (b, [id]) => ops.get_job({ job_id: id })],
     ['POST', /^\/api\/v1\/tick$/, () => agent.tick(undefined, { force: true })],
+    ['GET', /^\/api\/v1\/domains$/, () => ops.check_domains()],
+    ['POST', /^\/api\/v1\/autopilot$/, () => ops.run_autopilot()],
   ];
 
   async function api(req, res, url) {

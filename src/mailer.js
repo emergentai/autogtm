@@ -23,7 +23,8 @@ export function readUnsubscribeToken(token, secret) {
 /** Builds the full text of an outgoing email: body, signature, and the legally required footer. */
 export function composeText({ body, sender, unsubscribeUrl }) {
   const sig = [sender.name, [sender.title, sender.company].filter(Boolean).join(', ')].filter(Boolean).join('\n');
-  const footer = [sender.postal_address, `Not relevant? Reply "no thanks" or unsubscribe: ${unsubscribeUrl}`].filter(Boolean).join('\n');
+  // CASL wants the business named with a mailing address and a way to reach it (a website counts).
+  const footer = [[sender.website && sender.company, sender.website].filter(Boolean).join(' · '), sender.postal_address, `Not relevant? Reply "no thanks" or unsubscribe: ${unsubscribeUrl}`].filter(Boolean).join('\n');
   return `${body.trim()}\n\n${sig}\n\n--\n${footer}\n`;
 }
 

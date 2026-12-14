@@ -14,13 +14,13 @@ CREATE TABLE IF NOT EXISTS campaigns (
   id TEXT PRIMARY KEY, name TEXT NOT NULL, segment TEXT NOT NULL DEFAULT '', titles TEXT NOT NULL DEFAULT '',
   geography TEXT NOT NULL DEFAULT '', company_size TEXT NOT NULL DEFAULT '', angle TEXT NOT NULL DEFAULT '',
   status TEXT NOT NULL DEFAULT 'draft', daily_limit INTEGER NOT NULL DEFAULT 20,
-  followup_days TEXT NOT NULL DEFAULT '[3,5]',
+  followup_days TEXT NOT NULL DEFAULT '[3,5]', auto_leads_per_day INTEGER NOT NULL DEFAULT 0, auto_send INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, launched_at INTEGER);
 CREATE TABLE IF NOT EXISTS leads (
   id TEXT PRIMARY KEY, campaign_id TEXT NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
   company TEXT NOT NULL, domain TEXT NOT NULL, website TEXT NOT NULL DEFAULT '',
   first_name TEXT NOT NULL DEFAULT '', last_name TEXT NOT NULL DEFAULT '', title TEXT NOT NULL DEFAULT '',
-  email TEXT, email_source TEXT NOT NULL DEFAULT '', linkedin TEXT NOT NULL DEFAULT '',
+  email TEXT, email_source TEXT NOT NULL DEFAULT '', email_check TEXT NOT NULL DEFAULT '', country TEXT NOT NULL DEFAULT '', linkedin TEXT NOT NULL DEFAULT '',
   hook TEXT NOT NULL DEFAULT '', fit TEXT NOT NULL DEFAULT '', sources TEXT NOT NULL DEFAULT '[]',
   status TEXT NOT NULL DEFAULT 'new', inbox TEXT,
   created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
@@ -56,8 +56,8 @@ export const id = (prefix) => `${prefix}_${randomUUID().replace(/-/g, '').slice(
 export const normEmail = (e) => (e ? String(e).trim().toLowerCase() : null);
 export const domainOf = (e) => (e && e.includes('@') ? e.split('@')[1].toLowerCase() : '');
 
-const CAMPAIGN_FIELDS = ['name', 'segment', 'titles', 'geography', 'company_size', 'angle', 'daily_limit', 'followup_days', 'status'];
-const LEAD_FIELDS = ['company', 'domain', 'website', 'first_name', 'last_name', 'title', 'email', 'email_source', 'linkedin', 'hook', 'fit', 'status', 'inbox'];
+const CAMPAIGN_FIELDS = ['name', 'segment', 'titles', 'geography', 'company_size', 'angle', 'daily_limit', 'followup_days', 'status', 'auto_leads_per_day', 'auto_send'];
+const LEAD_FIELDS = ['company', 'domain', 'website', 'first_name', 'last_name', 'title', 'email', 'email_source', 'email_check', 'country', 'linkedin', 'hook', 'fit', 'status', 'inbox'];
 
 export class Store {
   /** @param {string} file path to the database, or ':memory:' */
@@ -65,7 +65,20 @@ export class Store {
     if (file !== ':memory:') fs.mkdirSync(path.dirname(path.resolve(file)), { recursive: true });
     this.db = new DatabaseSync(file);
     this.db.exec(SCHEMA);
+    this.migrate();
     this.now = now;
+  }
+
+  // Columns added after 0.1.0. CREATE TABLE IF NOT EXISTS leaves older databases as they were.
+  migrate() {
+    const add = (table, col, def) => {
+      const cols = this.db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
+      if (!cols.includes(col)) this.db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`);
+    };
+    add('campaigns', 'auto_leads_per_day', 'INTEGER NOT NULL DEFAULT 0');
+    add('campaigns', 'auto_send', 'INTEGER NOT NULL DEFAULT 0');
+    add('leads', 'email_check', "TEXT NOT NULL DEFAULT ''");
+    add('leads', 'country', "TEXT NOT NULL DEFAULT ''");
   }
 
   static open(dataDir, opts) { return new Store(path.join(dataDir, 'autogtm.db'), opts); }
@@ -116,9 +129,9 @@ export class Store {
     const t = this.now();
     const row = { id: id('cmp'), name: c.name || 'Untitled campaign', segment: c.segment || '', titles: c.titles || '', geography: c.geography || '',
       company_size: c.company_size || '', angle: c.angle || '', status: 'draft', daily_limit: Number(c.daily_limit || 20),
-      followup_days: JSON.stringify(c.followup_days || [3, 5]) };
-    this.db.prepare(`INSERT INTO campaigns (id, name, segment, titles, geography, company_size, angle, status, daily_limit, followup_days, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(row.id, row.name, row.segment, row.titles, row.geography, row.company_size, row.angle, row.status, row.daily_limit, row.followup_days, t, t);
+      followup_days: JSON.stringify(c.followup_days || [3, 5]), auto_leads_per_day: Number(c.auto_leads_per_day || 0), auto_send: c.auto_send ? 1 : 0 };
+    this.db.prepare(`INSERT INTO campaigns (id, name, segment, titles, geography, company_size, angle, status, daily_limit, followup_days, auto_leads_per_day, auto_send, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(row.id, row.name, row.segment, row.titles, row.geography, row.company_size, row.angle, row.status, row.daily_limit, row.followup_days, row.auto_leads_per_day, row.auto_send, t, t);
     this.log('campaign.created', { name: row.name }, { campaignId: row.id });
     return this.campaign(row.id);
   }
@@ -129,7 +142,7 @@ export class Store {
   campaigns() { return this.db.prepare('SELECT * FROM campaigns ORDER BY created_at').all().map((c) => ({ ...c, followup_days: JSON.parse(c.followup_days) })); }
   updateCampaign(cid, patch) {
     const sets = [], vals = [];
-    for (const k of CAMPAIGN_FIELDS) if (patch[k] !== undefined) { sets.push(`${k} = ?`); vals.push(k === 'followup_days' ? JSON.stringify(patch[k]) : patch[k]); }
+    for (const k of CAMPAIGN_FIELDS) if (patch[k] !== undefined) { sets.push(`${k} = ?`); vals.push(k === 'followup_days' ? JSON.stringify(patch[k]) : k === 'auto_send' ? (patch[k] ? 1 : 0) : patch[k]); }
     if (sets.length) this.db.prepare(`UPDATE campaigns SET ${sets.join(', ')}, updated_at = ? WHERE id = ?`).run(...vals, this.now(), cid);
     if (patch.launched_at !== undefined) this.db.prepare('UPDATE campaigns SET launched_at = ? WHERE id = ?').run(patch.launched_at, cid);
     return this.campaign(cid);
@@ -151,14 +164,19 @@ export class Store {
   }
 
   // ---- leads
+  /** Leads added to a campaign since a time, with or without an email: what autopilot has already found. */
+  leadsAddedSince(campaignId, since) {
+    return this.db.prepare('SELECT COUNT(*) AS n FROM leads WHERE campaign_id = ? AND created_at >= ?').get(campaignId, since).n;
+  }
+
   /** Adds a lead unless its email is already known. Returns the lead, or null for a duplicate. */
   addLead(campaignId, l) {
     const t = this.now(), lid = id('lead');
     const email = normEmail(l.email) || null;
     try {
-      this.db.prepare(`INSERT INTO leads (id, campaign_id, company, domain, website, first_name, last_name, title, email, email_source, linkedin, hook, fit, sources, status, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(lid, campaignId, l.company || '', (l.domain || '').toLowerCase(), l.website || '',
-        l.first_name || '', l.last_name || '', l.title || '', email, l.email_source || '', l.linkedin || '', l.hook || '', l.fit || '',
+      this.db.prepare(`INSERT INTO leads (id, campaign_id, company, domain, website, first_name, last_name, title, email, email_source, email_check, country, linkedin, hook, fit, sources, status, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(lid, campaignId, l.company || '', (l.domain || '').toLowerCase(), l.website || '',
+        l.first_name || '', l.last_name || '', l.title || '', email, l.email_source || '', l.email_check || '', (l.country || '').toUpperCase(), l.linkedin || '', l.hook || '', l.fit || '',
         JSON.stringify(l.sources || []), l.status || (email ? 'new' : 'no_email'), t, t);
     } catch (e) {
       if (/UNIQUE/.test(String(e.message))) return null;

@@ -16,6 +16,7 @@ Setup
   sender --name .. --title .. --company .. --postal-address .. --booking-url .. --timezone ..
   blacklist <email|domain>...    Never contact these
   status                         Profile, inboxes, totals, spend, and what blocks sending
+  check-domains [domain...]      Check sending domains have MX, SPF, DKIM and DMARC right
 
 Campaigns
   campaigns                      List campaigns
@@ -24,6 +25,8 @@ Campaigns
   show <campaign>                Leads and their emails
   start <campaign>               Start sending (real email to real people)
   pause <campaign> | --all       Stop sending
+  autopilot <campaign> --leads-per-day 100 [--auto-send]
+                                 Find and write this many new leads a day (0 turns it off)
 
 Replies
   replies [--status drafted]     Replies and their triage
@@ -125,6 +128,15 @@ AUTOGTM_DRY_RUN=on`);
       case 'replies': return out(ops.list_replies({ status: opts.status }).map((r) => `${r.id} [${r.status}] ${r.intent || '?'} from ${r.from_email}: ${r.summary || r.body.slice(0, 100)}${r.draft ? `\n   draft: ${r.draft.replace(/\n/g, ' ').slice(0, 200)}` : ''}`).join('\n') || 'No replies yet.');
       case 'reply': { const r = await ops.send_reply({ reply_id: args[0], body: typeof opts.body === 'string' ? opts.body : undefined }); return out(`Sent to ${r.from_email}.`); }
       case 'tick': return out(await app.agent.tick(undefined, { force: true }));
+      case 'check-domains': {
+        const results = await ops.check_domains({ domains: args });
+        if (!results.length) return out('No sending inboxes configured (AUTOGTM_INBOXES), and no domains given.');
+        return out(results.map((r) => `${r.ok ? 'OK  ' : 'FIX '} ${r.domain}\n${r.checks.map((c) => `  ${c.ok ? '✓' : '✗'} ${c.name}: ${c.detail}`).join('\n')}`).join('\n\n'));
+      }
+      case 'autopilot': {
+        const c = ops.update_campaign({ campaign_id: pickCampaign(app, args[0]), auto_leads_per_day: Number(opts.leadsPerDay ?? 0), auto_send: !!opts.autoSend });
+        return out(c.auto_leads_per_day ? `Autopilot on for "${c.name}": ${c.auto_leads_per_day} new leads a day, ${c.auto_send ? 'sent without review' : 'drafts wait for your approval'}. Runs while the campaign is active and the server is up.` : `Autopilot off for "${c.name}".`);
+      }
       default: throw new Error(`Unknown command "${cmd}". Run autogtm help.`);
     }
   } finally { app.close(); }

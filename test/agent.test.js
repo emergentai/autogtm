@@ -187,11 +187,14 @@ test('follow-ups go days later, in the same thread', async () => {
   assert.equal(ctx.store.messages(lead.id)[2].send_after, sentAt + 5 * DAY);
 });
 
-test('a new inbox starts at 5 a day and ramps up', () => {
-  const inbox = { dailyCap: 30 };
+test('a new inbox starts at 5 a day and ramps up by 5 every 3 days', () => {
+  const inbox = { dailyCap: 25 };
   assert.equal(inboxCap(inbox, {}, T0), 5);
-  assert.equal(inboxCap(inbox, { first_send_at: T0 }, T0 + 2 * DAY), 15);
-  assert.equal(inboxCap(inbox, { first_send_at: T0 }, T0 + 30 * DAY), 30);
+  assert.equal(inboxCap(inbox, { first_send_at: T0 }, T0 + 2 * DAY), 5);
+  assert.equal(inboxCap(inbox, { first_send_at: T0 }, T0 + 3 * DAY), 10);
+  assert.equal(inboxCap(inbox, { first_send_at: T0 }, T0 + 12 * DAY), 25);
+  assert.equal(inboxCap(inbox, { first_send_at: T0 }, T0 + 30 * DAY), 25);
+  assert.equal(inboxCap({ dailyCap: 30, rampDays: 1 }, { first_send_at: T0 }, T0 + 2 * DAY), 15);
 });
 
 test('daily caps hold back sending', async () => {

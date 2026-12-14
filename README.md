@@ -70,6 +70,14 @@ AUTOGTM_LLM=claude-code CLAUDE_CODE_OAUTH_TOKEN=... autogtm serve
 
 It's slower (each step starts a Claude Code process) and shares your plan's usage limits with your own Claude use. The daily budget still applies, counted at what the same work would cost on the API. Suited to personal and experimental use; for a team or a business running at volume, use an API key. The Docker image includes Claude Code.
 
+## Autopilot
+
+Set a campaign's daily lead target and autogtm keeps the pipeline full: every 30 minutes it finds a batch of new prospects, verifies their addresses and writes their emails, until the day's target is met. New emails wait for your approval unless you turn on sending without review.
+
+```sh
+autogtm autopilot "Accounting firms" --leads-per-day 40
+```
+
 ## Sending from your own inboxes
 
 Use a separate domain for outbound (`yourcompany.co` or `tryyourcompany.com`, not your main domain), with SPF, DKIM and DMARC set up, and give each inbox a couple of weeks of light use before campaigns. Then create a [Google app password](https://support.google.com/accounts/answer/185833) for each inbox and list them:
@@ -92,7 +100,8 @@ On a Claude subscription, the AI is covered by your plan. With an API key, the A
 
 - Nothing is sent until you approve a campaign. `Pause everything` stops it all at once.
 - Every email carries your postal address and a one-click unsubscribe link (`List-Unsubscribe`), as CAN-SPAM and Canada's CASL require. Opt-outs, "no thanks" replies and bounces are added to a do-not-contact list that every later search and send checks.
-- A campaign pauses itself if more than 5% of its emails bounce.
+- Addresses are verified before use when a verifier is set (`AUTOGTM_VERIFIER`), and a campaign pauses itself if more than 3% of contacted prospects bounce.
+- Canadian prospects are only emailed at addresses they published themselves (CASL implied consent), with the page recorded.
 - No tracking pixels or rewritten links. They hurt deliverability, and replies are the only signal that matters.
 - Each prospect hears from one inbox, in one thread.
 

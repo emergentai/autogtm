@@ -26,9 +26,9 @@ export const TOOLS = [
     }) },
   { name: 'list_campaigns', description: 'All campaigns with their targeting, status and results.', inputSchema: S({}) },
   { name: 'create_campaign', description: 'Create a draft campaign for a target segment you describe.',
-    inputSchema: S({ name: { type: 'string' }, segment: { type: 'string', description: 'Which companies: industry, size, situation' }, titles: { type: 'string' }, geography: { type: 'string' }, company_size: { type: 'string' }, angle: { type: 'string', description: 'The pain or outcome to lead with' }, daily_limit: { type: 'number' } }, ['name', 'segment']) },
+    inputSchema: S({ name: { type: 'string' }, segment: { type: 'string', description: 'Which companies: industry, size, situation' }, titles: { type: 'string' }, geography: { type: 'string' }, company_size: { type: 'string' }, angle: { type: 'string', description: 'The pain or outcome to lead with' }, daily_limit: { type: 'number' }, auto_leads_per_day: { type: 'number', description: 'Autopilot: new leads to find and write each day (0 = off)' }, auto_send: { type: 'boolean', description: 'Autopilot queues new emails without review. Only with the user\'s explicit approval.' } }, ['name', 'segment']) },
   { name: 'update_campaign', description: 'Change a campaign\'s targeting, angle, daily limit or follow-up timing (followup_days, e.g. [3,5]).',
-    inputSchema: S({ ...cid, name: { type: 'string' }, segment: { type: 'string' }, titles: { type: 'string' }, geography: { type: 'string' }, company_size: { type: 'string' }, angle: { type: 'string' }, daily_limit: { type: 'number' }, followup_days: { type: 'array', items: { type: 'number' } } }, ['campaign_id']) },
+    inputSchema: S({ ...cid, name: { type: 'string' }, segment: { type: 'string' }, titles: { type: 'string' }, geography: { type: 'string' }, company_size: { type: 'string' }, angle: { type: 'string' }, daily_limit: { type: 'number' }, followup_days: { type: 'array', items: { type: 'number' } }, auto_leads_per_day: { type: 'number', description: 'Autopilot: new leads to find and write each day (0 = off)' }, auto_send: { type: 'boolean', description: 'Autopilot queues new emails without review. Only with the user\'s explicit approval.' } }, ['campaign_id']) },
   { name: 'find_leads', description: 'Research the web for prospects that fit the campaign (company, person, title, email, a personal hook). Takes a few minutes. Costs AI spend.',
     inputSchema: S({ ...cid, count: { type: 'number', description: '1-25, default 10' } }, ['campaign_id']) },
   { name: 'write_emails', description: 'Write a personal first email and follow-ups for every new lead in the campaign that has an email address.', inputSchema: S({ ...cid }, ['campaign_id']) },
@@ -41,6 +41,7 @@ export const TOOLS = [
   { name: 'list_replies', description: 'Replies from prospects with the AI\'s triage (intent, summary) and drafted answers awaiting approval.',
     inputSchema: S({ status: { type: 'string', enum: ['drafted', 'needs_review', 'sent', 'closed', 'new'], description: 'Default: everything' } }) },
   { name: 'send_reply', description: 'Send the drafted answer to a reply (or your own body). Only with the user\'s approval.', inputSchema: S({ reply_id: { type: 'string' }, body: { type: 'string' } }, ['reply_id']) },
+  { name: 'check_domains', description: 'Check the sending domains (or the ones given) have MX, SPF, DKIM and DMARC set up correctly. Run before the first send.', inputSchema: S({ domains: { type: 'array', items: { type: 'string' } } }) },
   { name: 'get_job', description: 'Check a long-running job started by create_account, find_leads or write_emails.', inputSchema: S({ job_id: { type: 'string' } }, ['job_id']) },
 ];
 
@@ -52,7 +53,7 @@ export function createOps({ agent, store, jobs, waitMs = 45000 }) {
     if (job.status === 'running') return { job_id: job.id, status: 'running', note: 'Still working. Call get_job with this id in a minute.' };
     return job.result;
   };
-  const leadSummary = (l) => ({ id: l.id, name: `${l.first_name} ${l.last_name}`.trim(), title: l.title, company: l.company, domain: l.domain, email: l.email, email_source: l.email_source, status: l.status, hook: l.hook });
+  const leadSummary = (l) => ({ id: l.id, name: `${l.first_name} ${l.last_name}`.trim(), title: l.title, company: l.company, domain: l.domain, email: l.email, email_source: l.email_source, email_check: l.email_check, status: l.status, hook: l.hook });
 
   return {
     create_account: ({ website }) => slow('create_account', () => agent.createAccount(website)),
@@ -99,6 +100,8 @@ export function createOps({ agent, store, jobs, waitMs = 45000 }) {
       return { ...r, lead: lead ? leadSummary(lead) : null };
     }),
     send_reply: ({ reply_id, body }) => agent.sendReply(reply_id, body),
+    check_domains: ({ domains } = {}) => agent.checkDomains(domains?.length ? domains : undefined),
+    run_autopilot: () => slow('autopilot', () => agent.autopilot()),
     get_job: ({ job_id }) => {
       const j = jobs.get(job_id);
       if (!j) throw new UserError(`No job ${job_id} (jobs are kept until the server restarts)`, 404);

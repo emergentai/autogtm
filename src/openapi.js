@@ -16,7 +16,7 @@ export function openapi(baseUrl, version) {
         patch: op('Update sender details and the do-not-contact list', { name: s, title: s, company: s, postal_address: s, booking_url: s, timezone: s, start_hour: n, end_hour: n, blacklist_add: { type: 'array', items: s }, blacklist_remove: { type: 'array', items: s } }),
       },
       '/campaigns': { get: op('List campaigns'), post: op('Create a campaign', { name: s, segment: s, titles: s, geography: s, company_size: s, angle: s, daily_limit: n }) },
-      '/campaigns/{id}': { get: op('A campaign with its leads and emails'), patch: op('Update targeting', { name: s, segment: s, titles: s, geography: s, company_size: s, angle: s, daily_limit: n, followup_days: { type: 'array', items: n } }) },
+      '/campaigns/{id}': { get: op('A campaign with its leads and emails'), patch: op('Update targeting', { name: s, segment: s, titles: s, geography: s, company_size: s, angle: s, daily_limit: n, followup_days: { type: 'array', items: n }, auto_leads_per_day: n, auto_send: { type: 'boolean' } }) },
       '/campaigns/{id}/find-leads': { post: op('Research prospects (may return a job id)', { count: n }) },
       '/campaigns/{id}/write-emails': { post: op('Write emails for new leads (may return a job id)') },
       '/campaigns/{id}/start': { post: op('Start sending') },
@@ -32,6 +32,8 @@ export function openapi(baseUrl, version) {
       '/blacklist': { get: op('The do-not-contact list') },
       '/jobs/{id}': { get: op('A background job') },
       '/tick': { post: op('Send due emails and check inboxes now') },
+      '/domains': { get: op('MX, SPF, DKIM and DMARC checks for each sending domain') },
+      '/autopilot': { post: op('Top up campaigns that have auto_leads_per_day set, now') },
     },
   };
 }

@@ -64,7 +64,8 @@ test('inboxes parse with Google Workspace defaults', () => {
   assert.equal(i.email, 'robin@out.com');
   assert.equal(i.smtpHost, 'smtp.gmail.com');
   assert.equal(i.imapPort, 993);
-  assert.equal(i.dailyCap, 30);
+  assert.equal(i.dailyCap, 25);
+  assert.equal(i.rampDays, 3);
   assert.throws(() => parseInboxes('nope'), /JSON/);
   assert.throws(() => parseInboxes('[{"email":"a@b.c"}]'), /password/);
   assert.deepEqual(parseInboxes(''), []);
