@@ -407,6 +407,7 @@ export function createAgent({ store, llm, mailer, config, fetchImpl = fetch, res
       auto_reply: config.autoReply,
       dry_run: config.dryRun,
       model: llm.model,
+      llm: llm.backend || 'api',
     };
   }
 

@@ -64,6 +64,8 @@ export async function main(argv = process.argv.slice(2), env = process.env) {
     return out(`# autogtm configuration. Keep this file out of git.
 AUTOGTM_API_KEY=${randomBytes(24).toString('base64url')}
 ANTHROPIC_API_KEY=
+# Or use your Claude subscription instead (token from \`claude setup-token\`):
+# CLAUDE_CODE_OAUTH_TOKEN=
 AUTOGTM_BASE_URL=http://localhost:8080
 AUTOGTM_DAILY_BUDGET_USD=5
 # Your sending inboxes (Google Workspace app passwords by default):

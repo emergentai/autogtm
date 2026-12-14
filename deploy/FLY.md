@@ -1,6 +1,6 @@
 # Running autogtm on Fly.io
 
-One `shared-cpu-1x` 256 MB machine and a 1 GB volume: roughly $3–5 a month. The machine stays on, because the worker sends email and checks inboxes every minute. Check [fly.io/pricing](https://fly.io/pricing) for current rates.
+One `shared-cpu-1x` 512 MB machine and a 1 GB volume: roughly $4–6 a month. The machine stays on, because the worker sends email and checks inboxes every minute. Check [fly.io/pricing](https://fly.io/pricing) for current rates.
 
 Copy the example config to the repo root (`fly.toml` is git-ignored) and change `app`, `primary_region` and `AUTOGTM_BASE_URL`:
 
@@ -14,6 +14,7 @@ cp deploy/fly.example.toml fly.toml
 fly apps create autogtm-example
 fly volumes create autogtm_data --region yyz --size 1 -y
 fly secrets set AUTOGTM_API_KEY="$(node bin/autogtm.js init | sed -n 's/^AUTOGTM_API_KEY=//p')" ANTHROPIC_API_KEY=sk-ant-...
+# or, on a Claude subscription instead of an API key: fly secrets set CLAUDE_CODE_OAUTH_TOKEN="<output of claude setup-token>"
 fly secrets set AUTOGTM_INBOXES='[{"email":"sam@tryacme.com","password":"abcd efgh ijkl mnop","name":"Sam Lee"}]'
 fly deploy --ha=false
 ```

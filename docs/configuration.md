@@ -4,12 +4,15 @@ autogtm reads its configuration from environment variables. Secrets (the API key
 
 | Variable | Default | What it does |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | — | Your Claude API key. Required for research, writing and reply triage. |
+| `ANTHROPIC_API_KEY` | — | Your Claude API key, for research, writing and reply triage. |
+| `CLAUDE_CODE_OAUTH_TOKEN` | — | Instead of an API key: a Claude subscription token from `claude setup-token`. autogtm then runs Claude Code (`claude -p`) for every AI step. |
+| `AUTOGTM_LLM` | `api` if `ANTHROPIC_API_KEY` is set, else `claude-code` if `CLAUDE_CODE_OAUTH_TOKEN` is | `api` or `claude-code`. |
+| `AUTOGTM_CLAUDE_BIN` | `claude` | Path to the Claude Code binary, for `AUTOGTM_LLM=claude-code`. |
 | `AUTOGTM_API_KEY` | — | Signs you in to the dashboard and authenticates the REST API and MCP (`Authorization: Bearer ...`). Required unless the server only listens on localhost. |
 | `AUTOGTM_BASE_URL` | `http://localhost:8080` | The public address of the server. Unsubscribe links use it, so it must be reachable from the internet before real sending. |
 | `AUTOGTM_INBOXES` | `[]` | JSON array of sending inboxes: `[{"email":"...","password":"...","name":"..."}]`. Optional per inbox: `user`, `smtpHost` (default `smtp.gmail.com`), `smtpPort` (465), `imapHost` (`imap.gmail.com`), `imapPort` (993), `dailyCap` (30). |
 | `AUTOGTM_DRY_RUN` | off | `on` logs each email instead of sending it. |
-| `AUTOGTM_DAILY_BUDGET_USD` | `5` | Hard cap on Claude spend per UTC day. Calls past it fail with a clear message, and resume the next day. |
+| `AUTOGTM_DAILY_BUDGET_USD` | `5` | Hard cap on Claude spend per UTC day. Calls past it fail with a clear message, and resume the next day. With `claude-code`, spend is what the same work would cost on the API; the cap then limits how much of your subscription autogtm uses. |
 | `AUTOGTM_MODEL` | `claude-opus-5-5` | The Claude model for every task. |
 | `AUTOGTM_AUTO_REPLY` | off | `on` sends drafted answers to interested prospects without waiting for you. |
 | `AUTOGTM_GUESS_EMAILS` | on | When research finds a person but no published address, guess `first.last@domain` (only for domains that accept mail). `off` skips those people instead. Guessed addresses bounce more often; the bounce breaker pauses a campaign above 5%. |

@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { Store } from './store.js';
 import { createLLM } from './llm.js';
+import { createClaudeCodeLLM } from './llm-claude-code.js';
 import { createMailer, createDryRunMailer, readUnsubscribeToken } from './mailer.js';
 import { createAgent, UserError } from './agent.js';
 import { createJobs } from './jobs.js';
@@ -59,7 +60,10 @@ function page(title, body) {
 export function createApp(config, overrides = {}) {
   if (!config.secret) config.secret = 'local-dev-secret';
   const store = overrides.store || Store.open(config.dataDir);
-  const llm = overrides.llm || createLLM({ model: config.model, store, dailyBudgetUsd: config.dailyBudgetUsd });
+  if (!['api', 'claude-code'].includes(config.llm)) throw new Error(`AUTOGTM_LLM must be api or claude-code, not ${config.llm}`);
+  const llm = overrides.llm || (config.llm === 'claude-code'
+    ? createClaudeCodeLLM({ model: config.model, store, dailyBudgetUsd: config.dailyBudgetUsd, bin: config.claudeBin })
+    : createLLM({ model: config.model, store, dailyBudgetUsd: config.dailyBudgetUsd }));
   const mailer = overrides.mailer || (config.dryRun ? createDryRunMailer() : createMailer());
   const agent = createAgent({ store, llm, mailer, config, fetchImpl: overrides.fetchImpl, resolver: overrides.resolver, lookup: overrides.lookup, random: overrides.random });
   const jobs = createJobs();

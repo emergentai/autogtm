@@ -100,5 +100,5 @@ export function createLLM({ model, store, dailyBudgetUsd, client }) {
     throw new Error(`Research ended without results (${submit.name} was never called)`);
   }
 
-  return { structured, research, model };
+  return { structured, research, model, backend: 'api' };
 }

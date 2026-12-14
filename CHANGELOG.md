@@ -4,6 +4,10 @@ All notable changes to autogtm are documented here. This project follows [Semant
 
 ## [Unreleased]
 
+### Added
+
+- Run on a Claude subscription instead of an API key: `AUTOGTM_LLM=claude-code` with `CLAUDE_CODE_OAUTH_TOKEN` runs every AI step through Claude Code (`claude -p`). The Docker image includes Claude Code.
+
 ## [0.1.0] - 2026-12-14
 
 First release.

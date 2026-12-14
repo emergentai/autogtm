@@ -284,7 +284,7 @@ async function settings() {
       h('div.row', block, button('Add', async () => { await api('PATCH', '/account', { blacklist_add: [block.value] }); route(); })),
       h('table', h('tbody', blacklist.slice(0, 200).map((b) => h('tr', h('td.mono', b.value), h('td.muted', b.reason), h('td', when(b.created_at))))))),
     h('div.panel.quiet', h('h3', 'AI spend'),
-      h('dl.kv', h('dt', 'Today'), h('dd', `${money(a.spend.today.usd)} of ${money(a.spend.daily_budget_usd)} (${a.spend.today.searches} web searches)`), h('dt', 'All time'), h('dd', money(a.spend.total.usd)), h('dt', 'Model'), h('dd.mono', a.model))),
+      h('dl.kv', h('dt', 'Today'), h('dd', `${money(a.spend.today.usd)} of ${money(a.spend.daily_budget_usd)} (${a.spend.today.searches} web searches)`), h('dt', 'All time'), h('dd', money(a.spend.total.usd)), h('dt', 'Model'), h('dd', h('span.mono', a.model), a.llm === 'claude-code' ? ' through Claude Code on a subscription (amounts are what the API would charge; the subscription pays)' : ' through the Claude API'))),
     h('div.panel.quiet', h('h3', 'Use from Claude'),
       h('p', 'Add autogtm to Claude Code as an MCP server:'),
       h('pre.email.mono', `claude mcp add --transport http autogtm ${location.origin}/mcp --header "Authorization: Bearer $AUTOGTM_API_KEY"`),

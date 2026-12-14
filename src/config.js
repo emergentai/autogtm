@@ -43,6 +43,10 @@ export function loadConfig(env = process.env) {
     // Signs unsubscribe links and session cookies. Derived from the API key unless set.
     secret: env.AUTOGTM_SECRET || (apiKey ? createHash('sha256').update('autogtm:' + apiKey).digest('hex') : ''),
     model: env.AUTOGTM_MODEL || DEFAULT_MODEL,
+    // How to reach Claude: 'api' (ANTHROPIC_API_KEY, billed per call) or 'claude-code' (runs `claude -p`,
+    // signed in with a subscription token from `claude setup-token`). Default: the API if a key is set.
+    llm: env.AUTOGTM_LLM || (env.ANTHROPIC_API_KEY ? 'api' : env.CLAUDE_CODE_OAUTH_TOKEN ? 'claude-code' : 'api'),
+    claudeBin: env.AUTOGTM_CLAUDE_BIN || 'claude',
     dailyBudgetUsd: Number(env.AUTOGTM_DAILY_BUDGET_USD || 5),
     inboxes: parseInboxes(env.AUTOGTM_INBOXES),
     autoReply: on(env.AUTOGTM_AUTO_REPLY, false),

@@ -38,7 +38,8 @@ website ─► research ─► campaigns ─► find leads ─► write emails �
 |---|---|
 | `src/agent.js` | The pipeline above |
 | `src/prompts.js` | System prompts and JSON schemas |
-| `src/llm.js` | Claude calls: structured output, the web-search research loop, pricing, budget |
+| `src/llm.js` | Claude API calls: structured output, the web-search research loop, pricing, budget |
+| `src/llm-claude-code.js` | The same two calls through Claude Code (`claude -p --json-schema`, with only WebSearch and WebFetch allowed for research), for subscriptions |
 | `src/mailer.js` | SMTP (nodemailer), IMAP (imapflow), message composition, unsubscribe tokens, bounce parsing |
 | `src/web.js` | Website reading (with private-network checks), MX checks, email guessing |
 | `src/store.js` | SQLite |

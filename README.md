@@ -26,7 +26,7 @@ Drive it from the dashboard, the command line, the REST API, or Claude through M
 
 ## Quick start
 
-Needs Node 22.13 or newer and a [Claude API key](https://platform.claude.com/).
+Needs Node 22.13 or newer and either a [Claude API key](https://platform.claude.com/) or a Claude subscription through [Claude Code](#on-a-claude-subscription).
 
 ```sh
 git clone https://github.com/emergentai/autogtm.git && cd autogtm
@@ -59,6 +59,17 @@ claude mcp add --transport http autogtm https://your-server/mcp --header "Author
 
 Then ask: *"Set up outbound for emergentai.ca, find 10 leads for the best segment and show me the emails."* Claude can research, find leads, write and report on results, and is told never to start sending without your go-ahead. [Tools](docs/mcp.md).
 
+## On a Claude subscription
+
+Instead of an API key, autogtm can run [Claude Code](https://code.claude.com) headless (`claude -p`) signed in to your Claude Pro or Max plan, so research and writing count against your subscription rather than a per-call bill:
+
+```sh
+claude setup-token                      # prints a long-lived token for your subscription
+AUTOGTM_LLM=claude-code CLAUDE_CODE_OAUTH_TOKEN=... autogtm serve
+```
+
+It's slower (each step starts a Claude Code process) and shares your plan's usage limits with your own Claude use. The daily budget still applies, counted at what the same work would cost on the API. Suited to personal and experimental use; for a team or a business running at volume, use an API key. The Docker image includes Claude Code.
+
 ## Sending from your own inboxes
 
 Use a separate domain for outbound (`yourcompany.co` or `tryyourcompany.com`, not your main domain), with SPF, DKIM and DMARC set up, and give each inbox a couple of weeks of light use before campaigns. Then create a [Google app password](https://support.google.com/accounts/answer/185833) for each inbox and list them:
@@ -75,7 +86,7 @@ One small machine and a volume. A [Dockerfile](Dockerfile) and a [Fly.io config]
 
 ## What it costs to run
 
-The AI is the main cost. With the default model (Claude Opus 5.5) a 10-lead search is roughly $0.20–0.60, mostly web searches at $0.01 each. Writing a three-email sequence is about $0.01 per lead, and sorting a reply less than that. `AUTOGTM_DAILY_BUDGET_USD` (default $5) is a hard daily cap. Sending is free: it's your own inboxes.
+On a Claude subscription, the AI is covered by your plan. With an API key, the AI is the main cost. With the default model (Claude Opus 5.5) a 10-lead search is roughly $0.20–0.60, mostly web searches at $0.01 each. Writing a three-email sequence is about $0.01 per lead, and sorting a reply less than that. `AUTOGTM_DAILY_BUDGET_USD` (default $5) is a hard daily cap. Sending is free: it's your own inboxes.
 
 ## Rules it follows
 

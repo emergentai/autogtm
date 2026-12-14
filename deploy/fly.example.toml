@@ -12,7 +12,8 @@ primary_region = "yyz"
   AUTOGTM_DAILY_BUDGET_USD = "5"
   # Leave on until your inboxes and sender details are set and you've read the first emails.
   AUTOGTM_DRY_RUN = "on"
-  # Secrets (fly secrets set): AUTOGTM_API_KEY, ANTHROPIC_API_KEY, AUTOGTM_INBOXES.
+  # Secrets (fly secrets set): AUTOGTM_API_KEY, AUTOGTM_INBOXES, and either ANTHROPIC_API_KEY
+  # or CLAUDE_CODE_OAUTH_TOKEN (a Claude subscription token from `claude setup-token`).
 
 [mounts]
   source = "autogtm_data"
@@ -35,6 +36,7 @@ primary_region = "yyz"
 
 [[vm]]
   size = "shared-cpu-1x"
-  memory = "256mb"
+  # 512 MB leaves room for Claude Code (AUTOGTM_LLM=claude-code); 256 MB is enough with an API key.
+  memory = "512mb"
 
 swap_size_mb = 512
