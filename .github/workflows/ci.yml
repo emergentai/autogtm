@@ -26,6 +26,6 @@ jobs:
       - name: Build the image and check it starts
         run: |
           docker build -t autogtm .
-          docker run -d --name a -p 8080:8080 -e AUTOGTM_API_KEY=ci-key -e AUTOGTM_DRY_RUN=on autogtm
+          docker run -d --name autogtm -p 8080:8080 -e AUTOGTM_API_KEY=ci-key -e AUTOGTM_DRY_RUN=on autogtm
           for i in $(seq 1 20); do curl -fsS localhost:8080/healthz && exit 0; sleep 1; done
-          docker logs a; exit 1
+          docker logs autogtm; exit 1
