@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>autogtm</title>
+  <link rel="icon" href="/assets/mark.svg">
+  <link rel="stylesheet" href="/assets/style.css">
+  <script type="module" src="/assets/app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="/"><img src="/assets/mark.svg" alt="" width="22" height="22"> autogtm</a>
+    <nav>
+      <a href="/" data-nav="home">Overview</a>
+      <a href="/replies" data-nav="replies">Replies <span id="awaiting" class="count" hidden></span></a>
+      <a href="/activity" data-nav="activity">Activity</a>
+      <a href="/settings" data-nav="settings">Settings</a>
+    </nav>
+    <div class="right">
+      <span id="spend" class="mono muted"></span>
+      <button id="pause-all" class="ghost danger" type="button">Pause everything</button>
+      <form method="post" action="/logout"><button class="ghost" type="submit">Sign out</button></form>
+    </div>
+  </header>
+  <div id="banner" hidden></div>
+  <main id="view"><p class="muted">Loading...</p></main>
+  <div id="toast" hidden></div>
+</body>
+</html>

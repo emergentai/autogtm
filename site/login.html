@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Sign in · autogtm</title>
+  <link rel="icon" href="/assets/mark.svg">
+  <link rel="stylesheet" href="/assets/style.css">
+  <script type="module" src="/assets/login.js"></script>
+</head>
+<body class="plain">
+  <main class="narrow">
+    <p class="brand"><img src="/assets/mark.svg" alt="" width="28" height="28"> autogtm</p>
+    <h1>Sign in</h1>
+    <p class="muted">Enter this server's API key (<code>AUTOGTM_API_KEY</code>).</p>
+    <p id="error" class="error" hidden>That key didn't match.</p>
+    <form method="post" action="/login" class="stack">
+      <input type="password" name="key" autocomplete="current-password" placeholder="API key" required autofocus>
+      <button type="submit">Sign in</button>
+    </form>
+  </main>
+</body>
+</html>

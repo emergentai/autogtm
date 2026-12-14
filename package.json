@@ -1,0 +1,53 @@
+{
+  "name": "autogtm",
+  "version": "0.1.0",
+  "description": "Open-source AI outbound: research your market, find buyers, write personal cold emails, send from your own inboxes and handle replies.",
+  "type": "module",
+  "bin": {
+    "autogtm": "bin/autogtm.js"
+  },
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "site",
+    "docs/*.md",
+    "LICENSE",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node bin/autogtm.js serve",
+    "test": "node --no-warnings --test test/*.test.js"
+  },
+  "keywords": [
+    "outbound",
+    "cold-email",
+    "ai-sdr",
+    "sales",
+    "gtm",
+    "lead-generation",
+    "mcp",
+    "claude",
+    "self-hosted"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/emergentai/autogtm.git"
+  },
+  "homepage": "https://github.com/emergentai/autogtm#readme",
+  "bugs": {
+    "url": "https://github.com/emergentai/autogtm/issues"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
+    "imapflow": "^2.12.4",
+    "mailparser": "^3.15.5",
+    "nodemailer": "^10.6.7"
+  }
+}

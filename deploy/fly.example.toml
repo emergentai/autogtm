@@ -1,0 +1,40 @@
+# An example Fly.io config for autogtm: one small machine, SQLite on a 1 GB volume.
+# Copy it to fly.toml at the repo root and change the app name, region and URL (see deploy/FLY.md).
+app = "autogtm-example"
+primary_region = "yyz"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  AUTOGTM_BASE_URL = "https://gtm.example.com"
+  AUTOGTM_CLIENT_IP_HEADER = "fly-client-ip"
+  AUTOGTM_DAILY_BUDGET_USD = "5"
+  # Leave on until your inboxes and sender details are set and you've read the first emails.
+  AUTOGTM_DRY_RUN = "on"
+  # Secrets (fly secrets set): AUTOGTM_API_KEY, ANTHROPIC_API_KEY, AUTOGTM_INBOXES.
+
+[mounts]
+  source = "autogtm_data"
+  destination = "/data"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  # The worker sends email and reads replies every minute, so the machine must stay up.
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    grace_period = "15s"
+    interval = "30s"
+    method = "GET"
+    path = "/healthz"
+    timeout = "5s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"
+
+swap_size_mb = 512

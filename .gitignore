@@ -1,0 +1,10 @@
+node_modules/
+autogtm-data/
+*.db
+*.db-wal
+*.db-shm
+.env
+.env.*
+!.env.example
+fly.toml
+.DS_Store
